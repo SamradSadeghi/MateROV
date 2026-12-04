@@ -98,6 +98,13 @@ def quaternion_matrix(quaternion):
     )
 
 
+def simulation_force_direction(force):
+    """Apply the simulator's left/right convention to a body-frame force."""
+    adjusted_force = force.copy()
+    adjusted_force[1] *= -1
+    return adjusted_force
+
+
 def read_commands(stdin, shared_state, state_lock, input_finished):
     """Read JSON lines and keep the latest complete motor command."""
     expected_names = set(MOTOR_NAMES)
@@ -178,9 +185,11 @@ class ROVSimulation:
                 * commands.get(name, 0.0)
                 * direction
             )
-            total_force += force
+            total_force += simulation_force_direction(force)
             total_torque += np.cross(mount, force)
 
+        # Match the controller's physical left/right and turn direction.
+        total_torque[2] *= -1
         return total_force, total_torque
 
     def step(self, commands, dt):
@@ -311,7 +320,8 @@ def draw_thrusters(screen, simulation, commands):
         color = (72, 230, 150) if value > 0 else (255, 133, 87)
         arrow_length = 0.9 * abs(value)
         signed_length = math.copysign(arrow_length, value)
-        end_world = start_world + rotation @ (direction * signed_length)
+        force_direction = simulation_force_direction(direction * signed_length)
+        end_world = start_world + rotation @ force_direction
         end = project(end_world, simulation.position)
         pygame.draw.line(screen, color, start, end, 4)
 
@@ -454,7 +464,8 @@ def main():
     reader = None
 
     try:
-        app_path = Path(__file__).with_name("app.py")
+        # simulator.py lives in simulation/, while app.py is at the repo root.
+        app_path = Path(__file__).resolve().parent.parent / "app.py"
         app_process = subprocess.Popen(
             [sys.executable, str(app_path)],
             cwd=str(app_path.parent),
