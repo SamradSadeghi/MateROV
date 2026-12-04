@@ -1,6 +1,6 @@
 import controller
 import motor_mixing
-import speed_mode
+import features.speed_mode as speed_mode
 import json
 import sys
 
