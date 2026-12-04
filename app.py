@@ -1,5 +1,5 @@
-import controller
-import motor_mixing
+import thrusters.controller as controller
+import thrusters.motor_mixing as motor_mixing
 import features.speed_mode as speed_mode
 import json
 import sys
